@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "xac/ability_state.hpp"
 #include "xac/input_state.hpp"
 #include "xac/option_setting.hpp"
 #include "xac/main_module.hpp"
@@ -397,6 +398,37 @@ void TestKeyMapAndCustomRemapper() {
         CHECK(remapper.Transform(kButtonX, false) == kButtonX);
         CHECK(remapper.Transform(kButtonX, false) == kButtonX);
     }
+
+    // Ability contexts (L ability wheel and active ability mode) use the ordinary menu map unchanged: A stays
+    // Switch A (the game's ability confirm/use) and B stays Switch B (cancel).
+    {
+        InputRemapper remapper;
+        remapper.Reset();
+        CHECK(remapper.Transform(kButtonA, true, false) == kButtonA);
+        remapper.Reset();
+        CHECK(remapper.Transform(kButtonB, true, false) == kButtonB);
+        remapper.Reset();
+        CHECK(remapper.Transform(kButtonA | kButtonB, true, false) == (kButtonA | kButtonB));
+        remapper.Reset();
+        CHECK(remapper.Transform(kButtonX | kButtonY, true, true) == (kButtonX | kButtonY));
+    }
+
+    // A held A going from gameplay jump (Switch B with Swap Jump Controls on) into an ability context is suppressed
+    // until release; a fresh press is Switch A (confirm/use).
+    {
+        InputRemapper remapper;
+        remapper.Reset();
+        CHECK(remapper.Transform(kButtonA, false, true) == kButtonB);
+        CHECK(remapper.Transform(kButtonA, true, true) == 0);
+        CHECK(remapper.Transform(kButtonA, true, true) == 0);
+        CHECK(remapper.Transform(0, true, true) == 0);
+        CHECK(remapper.Transform(kButtonA, true, true) == kButtonA);
+        remapper.Reset();
+        CHECK(remapper.Transform(kButtonA, true, false) == kButtonA);
+        CHECK(remapper.Transform(kButtonA, false, false) == 0);
+        CHECK(remapper.Transform(0, false, false) == 0);
+        CHECK(remapper.Transform(kButtonA, false, false) == kButtonX);
+    }
 }
 
 void TestUiContext() {
@@ -407,6 +439,7 @@ void TestUiContext() {
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(!context.IsMenu());
+        CHECK(!context.IsAbilityMenu());
     }
 
     // The manager object itself is not valid when its vtable is not in main.
@@ -416,6 +449,7 @@ void TestUiContext() {
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(!context.IsMenu());
+        CHECK(!context.IsAbilityMenu());
     }
 
     // A focus box on an ordinary menu screen is a menu.
@@ -426,6 +460,7 @@ void TestUiContext() {
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(context.IsMenu());
+        CHECK(!context.IsAbilityMenu());
     }
 
     // Both box cursor controls are checked; the second one can be the active focus target.
@@ -465,10 +500,14 @@ void TestUiContext() {
     // it is also a menu. The D-pad quick-select strips, Autobuild list and Purah Pad camera stay gameplay.
     {
         FakeGame game;
-        game.AddScreen("ShortCutMainItem_00");
+        FakeScreen* wheel = game.AddScreen("ShortCutMainItem_00");
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(context.IsMenu());
+        CHECK(context.IsAbilityMenu());
+        wheel->SetOpen(false);
+        CHECK(!context.IsMenu());
+        CHECK(!context.IsAbilityMenu());
     }
     {
         FakeGame game;
@@ -477,6 +516,7 @@ void TestUiContext() {
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(context.IsMenu());
+        CHECK(context.IsAbilityMenu());
     }
     for (const char* name : {"ShortCut_00", "AutoBuilder_00", "CameraPointer_00"}) {
         FakeGame game;
@@ -485,6 +525,7 @@ void TestUiContext() {
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(!context.IsMenu());
+        CHECK(!context.IsAbilityMenu());
     }
 
     // Known menu/transition screens are menus even without a focus box. LoadingFade_00 / EventFade_00 are included
@@ -496,6 +537,8 @@ void TestUiContext() {
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(context.IsMenu());
+        const bool ability = std::strcmp(name, "ShortCutMainItem_00") == 0;
+        CHECK(context.IsAbilityMenu() == ability);
     }
 
     // The HUD is not a menu.
@@ -518,6 +561,7 @@ void TestUiContext() {
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(!context.IsMenu());
+        CHECK(!context.IsAbilityMenu());
     }
 
     // A menu focus box can disappear for a frame while the same screen is still open (a tab switch or a popup).
@@ -580,6 +624,87 @@ void TestUiContext() {
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(context.IsMenu());
+    }
+}
+
+void TestAbilityState() {
+    struct FakeAbility {
+        std::vector<uint8_t> main_image, root, unit, proc, comps, action_state, slots[5];
+
+        FakeAbility()
+            : main_image(0x200, 0),
+              root(0x40, 0),
+              unit(0x50, 0),
+              proc(0x230, 0),
+              comps(0x160, 0),
+              action_state(0x220, 0) {
+            for (int i = 0; i < 5; ++i) slots[i].assign(0x50, 0);
+            const uintptr_t base = reinterpret_cast<uintptr_t>(main_image.data());
+            const uintptr_t vtable = base + 0x100;
+            WriteValue<uint64_t>(root.data(), 0, vtable);
+            WriteValue<uint64_t>(proc.data(), 0, vtable);
+            WriteValue<uint64_t>(action_state.data(), 0, vtable);
+
+            // main+0x80 -> root variable at main+0x180 -> root object
+            WriteValue<uint64_t>(main_image.data(), 0x80, base + 0x180);
+            WriteValue<uint64_t>(main_image.data(), 0x180, reinterpret_cast<uintptr_t>(root.data()));
+
+            WriteValue<uint64_t>(root.data(), 0x28, reinterpret_cast<uintptr_t>(unit.data()));
+            WriteValue<int32_t>(root.data(), 0x30, 324);  // link id
+            WriteValue<int32_t>(unit.data(), 0x48, 324);
+            WriteValue<uint64_t>(unit.data(), 0x40, reinterpret_cast<uintptr_t>(proc.data()));
+            WriteValue<int32_t>(proc.data(), 0x24, 4);  // not 7..11 (deleted)
+            WriteValue<uint64_t>(proc.data(), 0x228, reinterpret_cast<uintptr_t>(comps.data()));
+            WriteValue<uint64_t>(comps.data(), 0x158, reinterpret_cast<uintptr_t>(action_state.data()));
+            for (int i = 0; i < 5; ++i) {
+                WriteValue<uint64_t>(action_state.data(), 0x1f0 + 8 * static_cast<size_t>(i),
+                                     reinterpret_cast<uintptr_t>(slots[i].data()));
+            }
+        }
+
+        uintptr_t MainBase() const { return reinterpret_cast<uintptr_t>(main_image.data()); }
+        uint64_t MainSize() const { return main_image.size(); }
+        void SetVerb(int slot, int32_t at28, int32_t at4c = 0) {
+            WriteValue<int32_t>(slots[slot].data(), 0x28, at28);
+            WriteValue<int32_t>(slots[slot].data(), 0x4c, at4c);
+        }
+    };
+
+    {
+        FakeAbility game;
+        xac::AbilityState state;
+        state.Initialize(game.MainBase(), game.MainSize(), 0x80);
+        CHECK(!state.IsUsingAbility());
+        game.SetVerb(1, 61);
+        CHECK(state.IsUsingAbility());
+        game.SetVerb(1, 0);
+        CHECK(!state.IsUsingAbility());
+
+        // VERB_INVALID at +0x28 falls back to +0x4c.
+        game.SetVerb(0, 284, 61);
+        CHECK(state.IsUsingAbility());
+        game.SetVerb(0, 0);
+
+        // Deleted player proc states 7..11 read as not using an ability.
+        WriteValue<int32_t>(game.proc.data(), 0x24, 7);
+        game.SetVerb(1, 61);
+        CHECK(!state.IsUsingAbility());
+        WriteValue<int32_t>(game.proc.data(), 0x24, 4);
+        CHECK(state.IsUsingAbility());
+
+        // Mismatched unit id, missing root and missing main data are safe false.
+        WriteValue<int32_t>(game.unit.data(), 0x48, 325);
+        CHECK(!state.IsUsingAbility());
+        WriteValue<int32_t>(game.unit.data(), 0x48, 324);
+        WriteValue<uint64_t>(game.main_image.data(), 0x180, 0);
+        CHECK(!state.IsUsingAbility());
+
+        xac::AbilityState short_main;
+        short_main.Initialize(game.MainBase(), 0x80, 0x80);
+        CHECK(!short_main.IsUsingAbility());
+        xac::AbilityState missing;
+        missing.Initialize(0, 0);
+        CHECK(!missing.IsUsingAbility());
     }
 }
 
@@ -653,6 +778,7 @@ int main() {
     TestSwapJumpControlsOption();
     TestKeyMapAndCustomRemapper();
     TestUiContext();
+    TestAbilityState();
     TestModuleParser();
     if (g_failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", g_failures);

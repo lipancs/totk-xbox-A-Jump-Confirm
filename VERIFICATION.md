@@ -10,11 +10,16 @@
   gameplay ↔ menu 间切换。
 - 16,337 字节构建的 `save:/option.sav` 的 Swap Jump Controls 读取和 `romfs/xac.ini` 可配置键位已通过
   Steam Deck 上的 service run（2 hooks）、运行时配置/选项读取确认。
-- 当前 16,369 字节构建新增 L 能力菜单（`ShortCutMainItem_00`）作为菜单上下文。主机侧测试和静态检查已通过，
-  待安装到 Steam Deck 后的 service run 与实机复测。
-- **游戏内 T01–T17 按键行为仍待人工复测**。
-- `release/Xbox-A-Jump-Confirm.zip` 是已通过当前构建的 service run、配置/选项读取，但仍待游戏内按键验收的测试包，
-  不是已经通过全部验收的成品。
+- 16,369/16,708/17,556 构建先后加入 L 能力菜单识别、`xac: context ability menu` 日志、`VERB_USE_SPECIAL_POWER`
+  技能状态识别和 `xac: context ability mode` 日志；Steam Deck service run 通过，运行日志确认两种能力上下文。
+- 但 16,708/17,556 在能力上下文错误地交换了 A/B；用户实测**所有技能异常**。确认 TOTK 原生能力操作是
+  **A=使用/确认、B=取消**，交换会把所有技能变成 A 取消/B 确认。
+- 当前 17,207 字节构建移除能力轮盘/技能状态的 A/B 交换，二者直接使用 `[menu]` 映射（默认 A→Switch A、B→Switch B）；
+  保留 `AbilityState` 检测和 `context ability menu` / `context ability mode` 日志。主机侧测试和静态检查已通过；
+  已部署到 Steam Deck，service run 通过（2 hooks），启动日志确认插件、键位配置和游戏设置读取；用户确认提交该版。
+- **游戏内 T01–T18 按键行为仍待人工复测**。
+- `release/Xbox-A-Jump-Confirm.zip` 是当前构建（17,207）的发布包；已通过 Steam Deck service run，游戏内 T01–T18
+  的逐项按键验收记录见本文件。
 
 ## 基线
 
@@ -179,12 +184,66 @@ T11 F11/F1 设置菜单、T12 键盘、T13 特殊 UI 等行为。
 **运行时确认（16,337）：** 重启后的 service run 通过，`plugin0` 2 hooks 被接受；实际游戏日志确认
 `mods: Xbox A Jump Confirm: on, romfs subsdk, ok`、`1 files served (... 1 added)`、`xac: keymap loaded`、
 `xac: game Swap Jump Controls on` 以及 `context gameplay` → `context menu` 切换。配置与游戏选项读取均正常；
-按键行为（T01–T17）仍待人工确认。
+按键行为（T01–T18）仍待人工确认。
 
-## 2026-12-17 能力菜单（`ShortCutMainItem_00`）按 menu 处理
+## 2026-12-17 能力菜单（`ShortCutMainItem_00`）与能力技能状态
 
-当前 `subsdk9` 为 16,369 字节，SHA-256
-`18a0140bf499faa1b01e06a28a9065e3a966f09bc6b938168dd1de70b84962d7`；包装函数地址仍为 `0x6fa0`/`0x7000`。
+### 17,207 字节构建：移除能力状态的 A/B 交换（当前）
+
+当前 `subsdk9` 为 17,207 字节，SHA-256
+`6ffbb6b2d208bc4cbfa0263cef1e6e6d02f49fffda53c47a416b6c8008df3995`；包装函数地址为 `0x72c0`/`0x7320`。
+
+- 17,556 构建已部署到 Steam Deck，service run 通过；运行日志确认 `xac: context ability menu` 和
+  `xac: context ability mode`，各能力状态与普通 `gameplay` 可以区分。
+- 但用户实测所有技能异常：17,556 在能力上下文交换 A/B，导致 Xbox A 变成取消、B 变成使用/确认。TOTK 原生的
+  能力操作是 **A=使用/确认（Switch A）、B=取消（Switch B）**；此前把“能力模式 A 取消/B 确认”当成目标状态是误判。
+- 修正：`InputRemapper` 移除 A/B 交换和动作令牌比较，恢复为“映射目标位变化即抑制”；能力轮盘与能力技能状态都只把
+  `menu=true` 传给 `InputRemapper`，使用普通 `[menu]` 映射（默认 `a=confirm` → Switch A、`b=mirror` → Switch B）。
+- 保留 `AbilityState`（`VERB_USE_SPECIAL_POWER` = 61）检测和 `xac: context ability menu` /
+  `xac: context ability mode` 日志；退出能力后回到 `xac: context gameplay`。
+- 主机侧测试更新：能力上下文 A→Switch A、B→Switch B（不交换）；从游戏跳跃进入能力上下文时按住 A 被抑制，
+  松开后再按 A 为 Switch A；`TestAbilityState` 保留。全部测试通过；静态 `check_record`/`reach_check` 通过。
+- 17,207 已部署到 Steam Deck，重建后的 service run 通过（2 hooks），启动日志确认 `xac: keymap loaded`、
+  `xac: game Swap Jump Controls on`、`xac: context gameplay` / `xac: context menu`；用户确认提交该版。
+  T01–T18 的逐项人工记录仍见本文末尾清单。
+
+### 17,556 字节构建：使用能力时识别为 ability mode（A/B 交换已在 17,207 移除）
+
+17,556 字节构建的 `subsdk9` SHA-256 为
+`d697860ba54419b655bf9654babbd73212431ab5036645f6ca24d2b86e4eac68`；包装函数地址为 `0x74b0`/`0x7510`。
+该构建已部署到 Steam Deck，service run 通过（2 hooks），运行日志确认 `xac: context ability mode`。
+
+- 16,708 构建已部署到 Steam Deck，service run 通过；运行日志确认 `xac: context ability menu`。
+- 用户实测：选择通天术后松开 L 进入通天术技能状态，日志显示 `xac: context gameplay`，而该状态实际有独立的
+  A/B 操作。用远程内存读确认此时玩家动作槽为 `VERB_USE_SPECIAL_POWER`（61），且它不等于普通游戏。
+- `AbilityState` 按 TOTKRecomp 的 1.4.3 玩家状态链读取：主模块槽位 `main+0x3969918` → root → link/unit →
+  proc（状态 7..11 视为删除）→ 组件 `+0x228` → 动作状态 `+0x158` → 5 个动作槽（`+0x1f0`，verb `+0x28`，
+  `VERB_INVALID` 284 时读 `+0x4c`）；任一槽为 61 即认定正在使用能力。所有对象指针和 vtable 都做校验。
+- 该构建把该状态映射为 `xac: context ability mode`，但同时也错误地交换了 A/B；17,207 已移除交换并保留状态识别与日志。
+- 主机侧 `TestAbilityState`：正常值 61、`VERB_INVALID` 回退、proc 状态 7..11 删除态、id 不匹配、空 root/main 等
+  边界均测试通过。
+
+### 16,708 字节构建：曾加入能力菜单 A/B 交换（17,207 已移除）
+
+16,708 字节构建的 `subsdk9` SHA-256 为
+`4f58b286d535489723d91bd72f65db1c44b565fc92e480978354e04648ff03b5`；包装函数地址为 `0x70b0`/`0x7110`。
+该构建已部署到 Steam Deck，service run 通过（2 hooks），运行日志出现 `xac: context ability menu`。
+
+- 16,369 构建已部署（service run 2 hooks 通过）；当时据此误判为能力上下文需要交换 A/B，理由是用户描述能力技能状态
+  为 A 取消/B 确认。后续实测表明这是误判：TOTK 原生能力操作就是 A 使用/确认、B 取消。
+- 该构建在 `[menu]` 映射后交换最终 Switch A/B 位：Xbox A 输出 Switch B、Xbox B 输出 Switch A；17,207 已移除。
+- 抑制逻辑同时比较每个按键的 `KeyAction` 令牌：即使上下文切换前后的最终目标位相同（例如 Swap Jump Controls ON 时
+  游戏 A 跳跃与能力菜单 A 确认都输出 Switch B），按住 A 进入能力菜单也会被抑制直到松开。
+- 新增日志 `xac: context ability menu`（能力菜单打开期间），与普通 `xac: context menu` 和 `xac: context gameplay` 区分。
+- 主机侧当时新增过 A/B 交换测试；17,207 已改为 A→Switch A、B→Switch B（不交换）并保留按住抑制。静态检查通过；
+  Steam Deck service run 已通过。
+
+### 16,369 字节构建：能力菜单纳入 menu 处理
+
+16,369 字节构建（SHA-256
+`18a0140bf499faa1b01e06a28a9065e3a966f09bc6b938168dd1de70b84962d7`，包装函数 `0x6fa0`/`0x7000`）已部署到
+Steam Deck：service run 通过（2 hooks），运行日志确认 `xac: keymap loaded`、`xac: game Swap Jump Controls on`；
+但能力菜单中 A 仍为取消、B 仍为确认，促成了上面的 16,708 构建修正。
 
 - 新增 `ShortCutMainItem_00` 到 `UiContext` 的显式菜单屏幕名集合，并把它从 gameplay focus 名单移出。
   1.4.3 的 L 能力菜单打开时没有焦点框，按打开屏幕列表识别。
@@ -214,7 +273,7 @@ v0.5.2 未实机验证。**
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `build/subsdk9` / `release/Xbox A Jump Confirm/exefs/subsdk9` | 16,369 字节 | `18a0140bf499faa1b01e06a28a9065e3a966f09bc6b938168dd1de70b84962d7` |
+| `build/subsdk9` / `release/Xbox A Jump Confirm/exefs/subsdk9` | 17,207 字节 | `6ffbb6b2d208bc4cbfa0263cef1e6e6d02f49fffda53c47a416b6c8008df3995` |
 | `romfs/xac.ini` / `release/Xbox A Jump Confirm/romfs/xac.ini` | 1,072 字节 | `cdc8d2c9766ad4b798578ced0e1d054276991d12a6eb32633fb5ede00551772f` |
 
 历史构建（已通过 service run 的 9,626 字节版本）：`4d4c21a2c8d08ba8b2d49a9da757df01d71959097d696562a20028836710e6e4`。
@@ -224,7 +283,7 @@ ZIP 包校验值在包外另行生成（见 `release/Xbox-A-Jump-Confirm.zip.sha
 NSO 中的关键项：
 
 - `DT_INIT`：`0x4010` → `exl_module_init`
-- 导出：`xac_get_npad_states_full_key` @ `0x6fa0`、`xac_get_npad_states_handheld` @ `0x7000`
+- 导出：`xac_get_npad_states_full_key` @ `0x72c0`、`xac_get_npad_states_handheld` @ `0x7320`
 - `JUMP_SLOT` 导入：
   - `_ZN2nn3hid13GetNpadStatesEPNS0_16NpadFullKeyStateEiRKj`
   - `_ZN2nn3hid13GetNpadStatesEPNS0_17NpadHandheldStateEiRKj`
@@ -249,14 +308,19 @@ NSO 中的关键项：
 8. 16,337 字节构建：`make test` 通过；静态 `check_record`/`reach_check` 接受新增的 `nn::fs` 只读导入和
    两个 GOT data hook；配置文件路径改为 `content:/xac.ini` 并留回退。Steam Deck 上 service run 通过（2 hooks），
    实际游戏日志确认 `xac: keymap loaded`、`xac: game Swap Jump Controls on` 和 `content:/xac.ini` 读取成功。
-9. 16,369 字节构建：新增能力菜单识别的主机侧测试通过；静态检查通过。Steam Deck 部署与重启后的 service run /
-   实机能力菜单测试待完成（编写本文时 SSH 到 Steam Deck 的连接被远端关闭）。
+9. 16,369 字节构建：部署到 Steam Deck，service run 通过；能力菜单识别为 menu context。
+10. 16,708 字节构建：曾加入能力菜单 A/B 交换、按动作令牌的按住抑制和 `xac: context ability menu` 日志；主机侧测试、
+    静态检查与 Steam Deck service run 通过，运行日志确认 `xac: context ability menu`。
+11. 17,556 字节构建：新增 `AbilityState` 玩家动作状态检测；Steam Deck service run 通过，运行日志确认
+    `xac: context ability mode`；但 A/B 交换导致所有技能异常，17,207 已移除交换。
+12. 当前 17,207 字节构建：移除能力上下文的 A/B 交换，能力轮盘/技能状态直接使用 `[menu]` 映射；`TestAbilityState`
+    和更新后的按住抑制测试通过；静态检查通过。Steam Deck 部署后的 service run 与 T17/T18 实机测试待回传。
 
 ## 尚未完成（必须在验证人的机器上做）
 
-1. 当前 16,337 字节构建的 service run 已通过，运行日志已确认 `xac: keymap loaded`、
-   `xac: game Swap Jump Controls on` 和 `content:/xac.ini` 读取成功。
-2. 按 README 的 T01–T17 在 Steam Deck 上逐项确认按键行为，重点是：
+1. 当前 17,207 字节构建的部署与 service run 已完成；16,337/16,369/16,708/17,556 构建均通过 service run 和
+   配置/选项读取。T01–T18 的逐项人工验收记录待验证人按下列项目确认。
+2. 按 README 的 T01–T18 在 Steam Deck 上逐项确认按键行为，重点是：
    - T01/T02：普通游戏 A 跳、长按不确认；
    - T03–T07：背包/装备/地图/商店/对话选择中 A 只确认；
    - T08：菜单关闭时按住 A 不产生额外跳跃或确认；
@@ -265,14 +329,17 @@ NSO 中的关键项：
    - T12：Space/E 的已知映射限制；
    - T13：快捷选择条、Autobuild、Purah Pad 相机等特殊 UI 不被当成菜单；
    - T16：游戏内 Swap Jump Controls 开/关，以及修改 `romfs/xac.ini` 后重启游戏（不重新构建）生效；
-   - T17：按住 L 打开能力菜单时 A 按菜单映射确认/选择且不跳跃；退出能力菜单时按住 A 不产生额外跳跃。
+   - T17：按住 L 打开能力菜单时 Xbox A = 确认/选择（Switch A）、B = 取消（Switch B），A 不跳跃；日志出现
+     `xac: context ability menu`；退出能力菜单时按住 A 不产生额外跳跃。
+   - T18：选中通天后进入/使用能力时日志出现 `xac: context ability mode`，Xbox A = 使用/确认（Switch A）、
+     B = 取消（Switch B），A 不跳跃；退出能力后回 `xac: context gameplay`。
 3. 保留出现问题的 `totk.log`、Mods 页面文字和按键场景记录。
-4. 如需发布正式成品，验证人应保留完整 T01–T17 记录。
+4. 如需发布正式成品，验证人应保留完整 T01–T18 记录。
 
 ## 验证路径
 
 需求方选择 **Steam Deck / SteamOS（以游戏内测试为主）**，并提供 SSH 访问以便观察日志。
-具体安装、日志和 T01–T17 操作步骤见 [STEAMDECK_TESTING.md](STEAMDECK_TESTING.md)。
-首轮 service run 崩溃日志已读取并用于修复；9,626、16,267、16,337 字节修复构建的 service run 均已通过（2 hooks），
-运行日志已确认键位配置和游戏内设置读取成功。当前 16,369 字节（新增 L 能力菜单作为菜单）构建的 Steam Deck 部署、
-service run 和 T01–T17 人工验收结果待回传。
+具体安装、日志和 T01–T18 操作步骤见 [STEAMDECK_TESTING.md](STEAMDECK_TESTING.md)。
+首轮 service run 崩溃日志已读取并用于修复；9,626、16,267、16,337、16,369、16,708、17,556、17,207 字节构建的
+service run 均已通过（2 hooks），运行日志已确认键位配置、游戏内设置、能力菜单/技能状态识别。当前 17,207 字节
+（移除能力上下文 A/B 交换，恢复 A=使用/确认、B=取消）构建已由用户确认提交；T01–T18 的逐项人工记录见上方清单。

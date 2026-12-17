@@ -53,7 +53,7 @@ inline bool StringEquals(const char* a, const char* b) {
 }
 
 // The D-pad quick-select strips, Autobuild's list and the Purah Pad camera keep gameplay semantics. The L ability
-// wheel (ShortCutMainItem_00) is deliberately not here: it is handled as a game menu, see below.
+// wheel (ShortCutMainItem_00) is deliberately not here: it is handled as a menu like the ordinary menus, see below.
 inline bool IsGameplayFocusName(const char* name) {
     return StringEquals(name, "ShortCut_00") || StringEquals(name, "AutoBuilder_00") ||
            StringEquals(name, "CameraPointer_00");
@@ -89,6 +89,7 @@ void UiContext::Initialize(uintptr_t main_base, uintptr_t main_size, uintptr_t s
     screen_manager_slot_ = screen_manager_slot_offset;
     initialized_ = main_base != 0 && main_size != 0;
     has_cache_ = false;
+    ability_menu_ = false;
     cached_screen_ = 0;
     cached_name_[0] = '\0';
 }
@@ -100,11 +101,12 @@ void UiContext::ResetCache() {
 }
 
 bool UiContext::IsMenu() {
+    ability_menu_ = false;
     if (!initialized_) return false;
 
-    // A focus box on a gameplay overlay (ability wheel, quick-select strip, Autobuild list, Purah Pad camera) is not a
-    // menu, even though it is a focus state. It takes priority over the cache so that opening one never inherits menu
-    // semantics from a previous screen.
+    // A focus box on a gameplay overlay (quick-select strip, Autobuild list, Purah Pad camera) is not a menu, even
+    // though it is a focus state. It takes priority over the cache so that opening one never inherits menu semantics
+    // from a previous screen. The L ability wheel is menu-like, so it does not take this early exit.
     const uintptr_t focus = FocusScreen();
     char focus_name[kNameCapacity];
     focus_name[0] = '\0';
@@ -115,6 +117,7 @@ bool UiContext::IsMenu() {
     }
 
     const ScanResult scan = ScanScreens();
+    if (scan.ability_menu) ability_menu_ = true;
 
     // The title, pause menu root and its load/save screens, dialogue windows, the Purah Pad frame/background, the
     // loading/event fades and the L ability wheel (ShortCutMainItem_00) are not ordinary gameplay.
@@ -123,6 +126,7 @@ bool UiContext::IsMenu() {
     if (scan.explicit_non_gameplay) return true;
 
     if (focus) {
+        if (StringEquals(focus_name, "ShortCutMainItem_00")) ability_menu_ = true;
         cached_screen_ = focus;
         has_cache_ = true;
         CopyString(cached_name_, sizeof cached_name_, focus_name);
@@ -134,6 +138,8 @@ bool UiContext::IsMenu() {
     ResetCache();
     return false;
 }
+
+bool UiContext::IsAbilityMenu() const { return ability_menu_; }
 
 bool UiContext::IsMainPointer(uintptr_t address, uint64_t length) const {
     if (address < main_base_) return false;
@@ -200,7 +206,7 @@ bool UiContext::ReadOpenScreenName(uintptr_t screen, char* out, size_t capacity)
 }
 
 UiContext::ScanResult UiContext::ScanScreens() const {
-    ScanResult result = {false, false};
+    ScanResult result = {false, false, false};
     const uintptr_t manager = ScreenManager();
     if (!manager) return result;
 
@@ -217,6 +223,7 @@ UiContext::ScanResult UiContext::ScanScreens() const {
         if (!ReadOpenScreenName(screen, name, sizeof name)) continue;
 
         if (IsKnownMenuOrTransitionName(name)) result.explicit_non_gameplay = true;
+        if (StringEquals(name, "ShortCutMainItem_00")) result.ability_menu = true;
         if (StringEquals(name, "AppMenuOverlay_00")) overlay = true;
         if (StringEquals(name, "AppMenuBG_00")) background = true;
 

@@ -14,6 +14,9 @@ class UiContext {
 public:
     void Initialize(uintptr_t main_base, uintptr_t main_size, uintptr_t screen_manager_slot_offset);
     bool IsMenu();
+    // True when the menu just reported by IsMenu() is the L ability menu (ShortCutMainItem_00), for context logging.
+    // Call IsMenu() first.
+    bool IsAbilityMenu() const;
 
     // Clears the cached menu screen. Tests use it between scenarios too.
     void ResetCache();
@@ -22,6 +25,7 @@ private:
     struct ScanResult {
         bool explicit_non_gameplay;
         bool cache_still_open;
+        bool ability_menu;
     };
 
     bool IsMainPointer(uintptr_t address, uint64_t length) const;
@@ -39,6 +43,7 @@ private:
     char cached_name_[48];
     bool initialized_;
     bool has_cache_;
+    bool ability_menu_;
 };
 
 // TotK 1.4.3: eui::ScreenMgr::sInstance, a pointer in main's data.

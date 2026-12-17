@@ -16,6 +16,10 @@ namespace xac {
 // button is held cannot be allowed to produce a fresh action on either side of the change: a held button whose mapped
 // target changes is suppressed until it is released. This is what avoids a jump when a menu closes with A held and a
 // confirm when a menu opens with A held. The same rule applies to every configured button.
+//
+// The L ability wheel and the player's active ability mode are menu contexts: they use the configured menu map the
+// same way as the game's ordinary menus. The game's native ability controls are A = use/confirm and B = cancel, so
+// the default menu map keeps A on Switch A and B on Switch B there.
 class InputRemapper {
 public:
     InputRemapper();
@@ -23,7 +27,8 @@ public:
     void Reset();
     void SetMap(const KeyMap& map);
 
-    // raw: the npad buttons after the original GetNpadStates. menu: true for an in-game menu context.
+    // raw: the npad buttons after the original GetNpadStates. menu: true for an in-game menu context, including the
+    // L ability wheel and an active ability mode.
     // jump_is_b: true when the game's "Swap Jump Controls" option is on (jump is Switch B, run is Switch X).
     uint64_t Transform(uint64_t raw, bool menu, bool jump_is_b = false);
 

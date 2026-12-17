@@ -46,7 +46,7 @@ uint64_t InputRemapper::Transform(uint64_t raw, bool menu, bool jump_is_b) {
 
     for (uint8_t i = 0; i < 4; ++i) target[i] = TargetBits(actions[i], i, jump_is_b);
 
-    // A held button whose target changes (for example A's menu confirm becoming gameplay jump, or a game setting
+    // A held button whose target changes (for example A's gameplay jump becoming a menu confirm, or a game setting
     // change) is suppressed until it is released. A fresh press on the transition poll is still allowed.
     if (has_context_) {
         for (uint8_t i = 0; i < 4; ++i) {

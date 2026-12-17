@@ -7,6 +7,7 @@
 #include "xac/key_map.hpp"
 #include "xac/option_setting.hpp"
 #include "xac/main_module.hpp"
+#include "xac/ability_state.hpp"
 #include "xac/ui_context.hpp"
 
 extern "C" {
@@ -48,11 +49,14 @@ static_assert(sizeof(RawNpadState) == 0x28, "Npad state layout");
 static_assert(offsetof(RawNpadState, buttons) == 8, "Npad buttons offset");
 
 UiContext g_ui;
+AbilityState g_ability;
 InputRemapper g_full_key;
 InputRemapper g_handheld;
 bool g_active;
 bool g_context_traced;
 bool g_last_menu;
+bool g_last_ability;
+bool g_last_ability_mode;
 bool g_option_attempted;
 bool g_option_have_value;
 bool g_jump_is_b;
@@ -154,19 +158,28 @@ bool IsSupportedGameVersion() {
 void Transform(void* out, int count, InputRemapper& remapper) {
     if (!g_active || count <= 0 || !out) return;
     const bool menu = g_ui.IsMenu();
+    const bool ability_menu = menu && g_ui.IsAbilityMenu();
+    const bool ability_mode = !menu && g_ability.IsUsingAbility();
+    const bool context_menu = menu || ability_mode;
     const bool entering_gameplay = g_context_traced && g_last_menu && !menu;
     if (!g_keymap_loaded && (!g_keymap_attempted || entering_gameplay)) {
         g_keymap_attempted = true;
         LoadKeyMap();
     }
     RefreshJumpOption(entering_gameplay);
-    if (!g_context_traced || menu != g_last_menu) {
-        Log(menu ? "xac: context menu\n" : "xac: context gameplay\n");
+    if (!g_context_traced || menu != g_last_menu || ability_menu != g_last_ability ||
+        ability_mode != g_last_ability_mode) {
+        Log(ability_menu  ? "xac: context ability menu\n"
+            : ability_mode ? "xac: context ability mode\n"
+            : menu         ? "xac: context menu\n"
+                           : "xac: context gameplay\n");
         g_context_traced = true;
         g_last_menu = menu;
+        g_last_ability = ability_menu;
+        g_last_ability_mode = ability_mode;
     }
     RawNpadState* state = reinterpret_cast<RawNpadState*>(out);
-    state->buttons = remapper.Transform(state->buttons, menu, g_jump_is_b);
+    state->buttons = remapper.Transform(state->buttons, context_menu, g_jump_is_b);
 }
 
 }  // namespace
@@ -195,6 +208,7 @@ bool InstallNpadHooks(uintptr_t main_base, uintptr_t main_size) {
     }
 
     g_ui.Initialize(main_base, main_size, kScreenManagerSlot143);
+    g_ability.Initialize(main_base, main_size);
     g_full_key.Reset();
     g_handheld.Reset();
     g_option_attempted = false;

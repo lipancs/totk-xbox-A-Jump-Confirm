@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## v0.1.1 — 2026-12-17
 
-- L 能力菜单（`ShortCutMainItem_00`，能力轮盘）按游戏内菜单处理：A 使用 `[menu]` 映射，不跳跃。
+- L 能力菜单（`ShortCutMainItem_00`，能力轮盘）按游戏内菜单处理，使用 `[menu]` 映射（A=confirm→Switch A，
+  B=mirror→Switch B），不交换 A/B；新增 `xac: context ability menu` 日志。
+- 使用能力（如通天术）时通过玩家动作状态 `VERB_USE_SPECIAL_POWER` 识别为 `xac: context ability mode`，不再混同
+  普通游戏；同样按 `[menu]` 映射处理（Xbox A = 使用/确认，B = 取消），不交换 A/B。
+- 修复早先能力上下文错误交换 A/B 的问题；该问题会让所有技能 A 取消/B 确认。
   D-pad 快捷选择条（`ShortCut_00`）、Autobuild 列表和 Purah Pad 相机仍保持普通游戏语义。
+
+### 验证状态
+
+- Steam Deck（TotK 1.4.3 / TOTKRecomp 0.5.3+63570a36）上插件 service run 通过（2 hooks），启动日志确认键位配置、
+  游戏内 Swap Jump Controls、能力菜单和技能状态识别。
+- T01–T18 的逐项人工验收记录见 `VERIFICATION.md`。
 
 ## v0.1.0 — 2026-12-16
 
