@@ -461,8 +461,24 @@ void TestUiContext() {
         CHECK(!context.IsMenu());
     }
 
-    // The ability wheel, quick-select strips, Autobuild list and Purah Pad camera are gameplay focus screens.
-    for (const char* name : {"ShortCutMainItem_00", "ShortCut_00", "AutoBuilder_00", "CameraPointer_00"}) {
+    // The L ability wheel is a menu: on game 1.4.3 it opens without a focus box (open-screen scan), and a focus on
+    // it is also a menu. The D-pad quick-select strips, Autobuild list and Purah Pad camera stay gameplay.
+    {
+        FakeGame game;
+        game.AddScreen("ShortCutMainItem_00");
+        xac::UiContext context;
+        context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
+        CHECK(context.IsMenu());
+    }
+    {
+        FakeGame game;
+        FakeScreen* wheel = game.AddScreen("ShortCutMainItem_00");
+        game.SetFocus(wheel);
+        xac::UiContext context;
+        context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
+        CHECK(context.IsMenu());
+    }
+    for (const char* name : {"ShortCut_00", "AutoBuilder_00", "CameraPointer_00"}) {
         FakeGame game;
         FakeScreen* screen = game.AddScreen(name);
         game.SetFocus(screen);
@@ -474,7 +490,7 @@ void TestUiContext() {
     // Known menu/transition screens are menus even without a focus box. LoadingFade_00 / EventFade_00 are included
     // so a held A does not become a jump on the frame a fade ends.
     for (const char* name : {"Title_00", "Pouch_00", "SystemLoadList_00", "SystemSaveLoad_00", "LoadingFade_00",
-                             "EventFade_00"}) {
+                             "EventFade_00", "ShortCutMainItem_00"}) {
         FakeGame game;
         game.AddScreen(name);
         xac::UiContext context;
@@ -497,8 +513,8 @@ void TestUiContext() {
         FakeGame game;
         game.AddScreen("AppMenuOverlay_00");
         game.AddScreen("AppMenuBG_00");
-        FakeScreen* wheel = game.AddScreen("ShortCutMainItem_00");
-        game.SetFocus(wheel);
+        FakeScreen* camera = game.AddScreen("CameraPointer_00");
+        game.SetFocus(camera);
         xac::UiContext context;
         context.Initialize(game.MainBase(), game.MainSize(), game.ScreenSlot());
         CHECK(!context.IsMenu());

@@ -8,9 +8,11 @@
 - 首轮 Steam Deck service run 中旧构建的插件 init 崩溃；已定位根因（残留的旧版静态符号表）并修复。
 - 9,626 字节构建已通过 Steam Deck 上的插件 service run（2 hooks）；运行日志确认钩子已接管，并且上下文检测在
   gameplay ↔ menu 间切换。
-- 当前 16,337 字节构建新增 `save:/option.sav` 的 Swap Jump Controls 读取和 `romfs/xac.ini` 可配置键位。
-  主机侧测试、静态检查、Steam Deck service run（2 hooks）和运行时的配置/选项读取均已通过；
-  **游戏内 T01–T16 按键行为仍待人工复测**。
+- 16,337 字节构建的 `save:/option.sav` 的 Swap Jump Controls 读取和 `romfs/xac.ini` 可配置键位已通过
+  Steam Deck 上的 service run（2 hooks）、运行时配置/选项读取确认。
+- 当前 16,369 字节构建新增 L 能力菜单（`ShortCutMainItem_00`）作为菜单上下文。主机侧测试和静态检查已通过，
+  待安装到 Steam Deck 后的 service run 与实机复测。
+- **游戏内 T01–T17 按键行为仍待人工复测**。
 - `release/Xbox-A-Jump-Confirm.zip` 是已通过当前构建的 service run、配置/选项读取，但仍待游戏内按键验收的测试包，
   不是已经通过全部验收的成品。
 
@@ -177,7 +179,21 @@ T11 F11/F1 设置菜单、T12 键盘、T13 特殊 UI 等行为。
 **运行时确认（16,337）：** 重启后的 service run 通过，`plugin0` 2 hooks 被接受；实际游戏日志确认
 `mods: Xbox A Jump Confirm: on, romfs subsdk, ok`、`1 files served (... 1 added)`、`xac: keymap loaded`、
 `xac: game Swap Jump Controls on` 以及 `context gameplay` → `context menu` 切换。配置与游戏选项读取均正常；
-按键行为（T01–T16）仍待人工确认。
+按键行为（T01–T17）仍待人工确认。
+
+## 2026-12-17 能力菜单（`ShortCutMainItem_00`）按 menu 处理
+
+当前 `subsdk9` 为 16,369 字节，SHA-256
+`18a0140bf499faa1b01e06a28a9065e3a966f09bc6b938168dd1de70b84962d7`；包装函数地址仍为 `0x6fa0`/`0x7000`。
+
+- 新增 `ShortCutMainItem_00` 到 `UiContext` 的显式菜单屏幕名集合，并把它从 gameplay focus 名单移出。
+  1.4.3 的 L 能力菜单打开时没有焦点框，按打开屏幕列表识别。
+- `ShortCut_00`（D-pad 快捷选择条）、`AutoBuilder_00`、`CameraPointer_00` 仍为普通游戏语义。
+- 能力菜单打开时 `InputRemapper` 使用 `[menu]` 映射（默认 `a = confirm`），A 不跳跃；进入/退出时按住 A 的
+  目标发生变化，沿用全键位的按住抑制逻辑。
+- 主机侧测试更新并通过：新增“能力菜单无焦点也在屏幕列表中时是菜单”“能力菜单有焦点时也是菜单”，
+  并把快捷选择条、Autobuild、Purah Pad 相机保留为 gameplay。
+- 静态 `check_record`/`reach_check` 合成检查通过；尚未部署/重启，Steam Deck service run 与实机能力菜单测试待完成。
 
 ## 与 v0.5.2 的兼容性对比
 
@@ -198,7 +214,7 @@ v0.5.2 未实机验证。**
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `build/subsdk9` / `release/Xbox A Jump Confirm/exefs/subsdk9` | 16,337 字节 | `e96c52f04d4e7d24781323460e0284cc82a41505243e060cdebaec85eed6f65c` |
+| `build/subsdk9` / `release/Xbox A Jump Confirm/exefs/subsdk9` | 16,369 字节 | `18a0140bf499faa1b01e06a28a9065e3a966f09bc6b938168dd1de70b84962d7` |
 | `romfs/xac.ini` / `release/Xbox A Jump Confirm/romfs/xac.ini` | 1,072 字节 | `cdc8d2c9766ad4b798578ced0e1d054276991d12a6eb32633fb5ede00551772f` |
 
 历史构建（已通过 service run 的 9,626 字节版本）：`4d4c21a2c8d08ba8b2d49a9da757df01d71959097d696562a20028836710e6e4`。
@@ -230,30 +246,33 @@ NSO 中的关键项：
    （9,626 字节构建）。
 7. 16,267 字节构建：service run 通过（2 hooks），实际游戏运行时可读到 `xac: game Swap Jump Controls on`，
    但 `rom:/xac.ini` 在 TOTK 中不存在（实际 RomFS 挂载为 `content:`），因此键位回退到默认值。
-8. 当前 16,337 字节构建：`make test` 通过；静态 `check_record`/`reach_check` 接受新增的 `nn::fs` 只读导入和
+8. 16,337 字节构建：`make test` 通过；静态 `check_record`/`reach_check` 接受新增的 `nn::fs` 只读导入和
    两个 GOT data hook；配置文件路径改为 `content:/xac.ini` 并留回退。Steam Deck 上 service run 通过（2 hooks），
    实际游戏日志确认 `xac: keymap loaded`、`xac: game Swap Jump Controls on` 和 `content:/xac.ini` 读取成功。
+9. 16,369 字节构建：新增能力菜单识别的主机侧测试通过；静态检查通过。Steam Deck 部署与重启后的 service run /
+   实机能力菜单测试待完成（编写本文时 SSH 到 Steam Deck 的连接被远端关闭）。
 
 ## 尚未完成（必须在验证人的机器上做）
 
 1. 当前 16,337 字节构建的 service run 已通过，运行日志已确认 `xac: keymap loaded`、
    `xac: game Swap Jump Controls on` 和 `content:/xac.ini` 读取成功。
-2. 按 README 的 T01–T16 在 Steam Deck 上逐项确认按键行为，重点是：
+2. 按 README 的 T01–T17 在 Steam Deck 上逐项确认按键行为，重点是：
    - T01/T02：普通游戏 A 跳、长按不确认；
    - T03–T07：背包/装备/地图/商店/对话选择中 A 只确认；
    - T08：菜单关闭时按住 A 不产生额外跳跃或确认；
    - T09/T10：默认配置且 Swap Jump Controls 关闭时，Xbox X 跳跃、B 奔跑、Y 攻击；
    - T11：F1 设置菜单不被误判；
    - T12：Space/E 的已知映射限制；
-   - T13：能力轮盘、快捷选择、Autobuild、Purah Pad 相机等特殊 UI 不被当成菜单；
-   - T16：游戏内 Swap Jump Controls 开/关，以及修改 `romfs/xac.ini` 后重启游戏（不重新构建）生效。
+   - T13：快捷选择条、Autobuild、Purah Pad 相机等特殊 UI 不被当成菜单；
+   - T16：游戏内 Swap Jump Controls 开/关，以及修改 `romfs/xac.ini` 后重启游戏（不重新构建）生效；
+   - T17：按住 L 打开能力菜单时 A 按菜单映射确认/选择且不跳跃；退出能力菜单时按住 A 不产生额外跳跃。
 3. 保留出现问题的 `totk.log`、Mods 页面文字和按键场景记录。
-4. 如需发布正式成品，验证人应保留完整 T01–T16 记录。
+4. 如需发布正式成品，验证人应保留完整 T01–T17 记录。
 
 ## 验证路径
 
 需求方选择 **Steam Deck / SteamOS（以游戏内测试为主）**，并提供 SSH 访问以便观察日志。
-具体安装、日志和 T01–T16 操作步骤见 [STEAMDECK_TESTING.md](STEAMDECK_TESTING.md)。
-首轮 service run 崩溃日志已读取并用于修复；9,626 字节修复构建的 service run 已通过（2 hooks）。当前 16,337 字节
-（Swap Jump Controls 读取 + 可配置键位）构建的 service run 也已通过，运行日志确认键位配置和游戏内设置读取成功；
-T01–T16 人工验收结果待回传。
+具体安装、日志和 T01–T17 操作步骤见 [STEAMDECK_TESTING.md](STEAMDECK_TESTING.md)。
+首轮 service run 崩溃日志已读取并用于修复；9,626、16,267、16,337 字节修复构建的 service run 均已通过（2 hooks），
+运行日志已确认键位配置和游戏内设置读取成功。当前 16,369 字节（新增 L 能力菜单作为菜单）构建的 Steam Deck 部署、
+service run 和 T01–T17 人工验收结果待回传。

@@ -34,9 +34,13 @@
 - 当前焦点框所在的菜单屏幕（背包、装备、地图、系统界面、商店、对话选项等）；
 - `MessageDialog_00`（对话文本框/选择框）；
 - `Title_00`（标题菜单）、`Pouch_00`（暂停菜单根）、`SystemLoadList_00` / `SystemSaveLoad_00`（读档/存档列表和确认）；
+- `ShortCutMainItem_00`（按住 L 打开的 L 能力菜单/能力轮盘；1.4.3 上它打开时没有焦点框，需要通过打开的屏幕列表识别）；
 - Purah Pad 的 `AppMenuOverlay_00` + `AppMenuBG_00`（背包、地图、System 等）；
 - `LoadingFade_00` / `EventFade_00`：读取或事件淡入淡出期间不是普通游戏，A 保持原义，避免在淡出结束的那一帧变成跳跃；
-- 能力轮盘、快捷选择条、Autobuild 列表、Purah Pad 相机等“游戏内 UI”仍然是普通游戏语义。
+- L 能力菜单（`ShortCutMainItem_00`，能力轮盘）现在按游戏内菜单处理：A 使用 `[menu]` 映射（默认确认/选择），
+  不会跳跃；进入/退出能力菜单时按住 A 仍遵循菜单切换的抑制规则；
+- D-pad 快捷选择条（`ShortCut_00`）、Autobuild 列表（`AutoBuilder_00`）、Purah Pad 相机（`CameraPointer_00`）
+  等“游戏内 UI”仍然保持普通游戏语义。
 
 ## 键位配置（无需重新构建）
 
@@ -102,6 +106,9 @@ y = mirror
    x = none        # 或 x = attack
    y = mirror
    ```
+
+L 能力菜单（`ShortCutMainItem_00`）打开时使用 `[menu]` 映射；`[menu]` 默认的 `a = confirm` 使它保持确认/选择而不是跳跃。
+快捷选择条（`ShortCut_00`）、Autobuild 和 Purah Pad 相机不在菜单映射里，仍按 `[gameplay]` 映射。
 
 游戏内的 **Options → Controls → Swap Jump Controls** 是另一项独立设置：每次从游戏菜单返回普通游戏时，插件会重新读取它，
 所以切换该选项后不需要重启或重建。打开它时，游戏本身会把跳跃移到 Switch B、奔跑移到 Switch X；上面的语义动作
@@ -226,7 +233,7 @@ make test
 - 自定义键位在上下文切换时按住不产生额外动作；
 - `romfs/xac.ini` 的解析和默认键位；
 - 菜单焦点消失但屏幕仍打开时的菜单保持；
-- 对话、Purah Pad 菜单、地图、Scope 与能力轮盘等 UI 上下文；
+- 对话、Purah Pad 菜单、地图、Scope、L 能力菜单与快捷选择等 UI 上下文；
 - 通过内存中的 NSO 镜像解析 `JUMP_SLOT` GOT 项。
 
 ### 游戏内验收（进行中）
@@ -236,7 +243,8 @@ make test
 `xac: context gameplay` / `xac: context menu`。16,267 字节中间构建的 service run 也通过，但它的
 `rom:/xac.ini` 路径在 TOTK 中不存在（游戏把 RomFS 挂载为 `content:`），因此配置回退到默认值；当前 16,337 字节
 构建改为读取 `content:/xac.ini` 并保留回退，service run 已通过，运行日志确认 `xac: keymap loaded` 和
-`xac: game Swap Jump Controls on`。按键行为仍需人工确认。
+`xac: game Swap Jump Controls on`。16,369 字节构建又加入了 L 能力菜单（`ShortCutMainItem_00`）作为菜单上下文，
+等待重启后的部署与 T01–T17 人工确认。
 按键行为仍需按下列项目在实机上确认后，才能把发布包标记为“已验证”：
 
 | 编号 | 场景 | 预期 |
@@ -253,10 +261,11 @@ make test
 | T10 | 普通游戏按 Xbox B | 默认配置、Swap Jump Controls 关闭时奔跑 |
 | T11 | 打开 F1 设置菜单 | 不被误判为游戏菜单 |
 | T12 | 键盘 Space / E | Space 跳跃；E 在普通游戏中跳跃（已知限制），在菜单中确认 |
-| T13 | 能力轮盘 / 快捷选择 / Autobuild / Purah Pad 相机 | 保持普通游戏语义，不被当成菜单 |
+| T13 | D-pad 快捷选择条 / Autobuild / Purah Pad 相机 | 保持普通游戏语义，不被当成菜单 |
 | T14 | 关闭/启用 MOD 并重启 | 可正常重建、启用、停用 |
 | T15 | `totk.log` | 无插件初始化错误或 hook 冲突 |
 | T16 | 游戏内 Swap Jump Controls 开/关，以及修改 `romfs/xac.ini` | 默认配置下 A 在两种状态都跳跃，B/X 跟随游戏设置；修改键位后重启游戏即可生效，无需重新构建插件 |
+| T17 | 按住 L 打开能力菜单（能力轮盘），以及退出能力菜单 | 按游戏内菜单处理：A 使用 `[menu]` 映射（默认确认/选择），不跳跃；退出时按住 A 不产生额外跳跃 |
 
 边界测试仍应覆盖菜单淡入/淡出、标签切换、地图往返、对话自动推进、商店确认/取消、手柄断开/重连、窗口失焦、与其他输入或菜单类 MOD 同时启用。
 

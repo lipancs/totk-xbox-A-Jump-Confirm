@@ -52,20 +52,23 @@ inline bool StringEquals(const char* a, const char* b) {
     }
 }
 
+// The D-pad quick-select strips, Autobuild's list and the Purah Pad camera keep gameplay semantics. The L ability
+// wheel (ShortCutMainItem_00) is deliberately not here: it is handled as a game menu, see below.
 inline bool IsGameplayFocusName(const char* name) {
-    return StringEquals(name, "ShortCutMainItem_00") || StringEquals(name, "ShortCut_00") ||
-           StringEquals(name, "AutoBuilder_00") || StringEquals(name, "CameraPointer_00");
+    return StringEquals(name, "ShortCut_00") || StringEquals(name, "AutoBuilder_00") ||
+           StringEquals(name, "CameraPointer_00");
 }
 
 // Screens whose open state means the player is not in ordinary gameplay even when they have no focus box. Different
 // from the TOTKRecomp menu cursor, the fades are included: while a fade is on screen, a held A must not turn into a
 // jump on the frame the fade ends. Pouch_00 is the pause/inventory root, SystemLoadList_00/SystemSaveLoad_00 are its
-// save list and confirmation, and Title_00 is the title menu. None of them appears during ordinary gameplay.
+// save list and confirmation, Title_00 is the title menu, and ShortCutMainItem_00 is the L ability wheel, which on
+// game 1.4.3 opens without a focus box. None of them appears during ordinary gameplay.
 inline bool IsKnownMenuOrTransitionName(const char* name) {
     return StringEquals(name, "MessageDialog_00") || StringEquals(name, "Title_00") ||
            StringEquals(name, "Pouch_00") || StringEquals(name, "SystemLoadList_00") ||
            StringEquals(name, "SystemSaveLoad_00") || StringEquals(name, "LoadingFade_00") ||
-           StringEquals(name, "EventFade_00");
+           StringEquals(name, "EventFade_00") || StringEquals(name, "ShortCutMainItem_00");
 }
 
 inline void CopyString(char* out, size_t capacity, const char* value) {
@@ -113,9 +116,10 @@ bool UiContext::IsMenu() {
 
     const ScanResult scan = ScanScreens();
 
-    // The title, pause menu root and its load/save screens, dialogue windows, the Purah Pad frame/background and the
-    // loading/event fades are not ordinary gameplay. AppMenuOverlay_00 plus AppMenuBG_00 is the Purah Pad menu
-    // (inventory, map, System); the Scope opens AppMenuOverlay_00 without AppMenuBG_00 and stays gameplay.
+    // The title, pause menu root and its load/save screens, dialogue windows, the Purah Pad frame/background, the
+    // loading/event fades and the L ability wheel (ShortCutMainItem_00) are not ordinary gameplay.
+    // AppMenuOverlay_00 plus AppMenuBG_00 is the Purah Pad menu (inventory, map, System); the Scope opens
+    // AppMenuOverlay_00 without AppMenuBG_00 and stays gameplay.
     if (scan.explicit_non_gameplay) return true;
 
     if (focus) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- L 能力菜单（`ShortCutMainItem_00`，能力轮盘）按游戏内菜单处理：A 使用 `[menu]` 映射，不跳跃。
+  D-pad 快捷选择条（`ShortCut_00`）、Autobuild 列表和 Purah Pad 相机仍保持普通游戏语义。
+
 ## v0.1.0 — 2026-12-16
 
 首个公开版本，目标游戏 1.4.3、TOTKRecomp v0.5.3。
