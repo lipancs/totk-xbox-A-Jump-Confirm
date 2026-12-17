@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.2 — 2026-12-17
+
+- Add an English README (`README.en.md`) with language links in both READMEs.
+- Translate the comments in `romfs/xac.ini` to English; the default key mapping is unchanged.
+- Include `README.en.md` in the release ZIP. The plugin binary is unchanged from v0.1.1
+  (17,207 bytes, SHA-256 `6ffbb6b2d208bc4cbfa0263cef1e6e6d02f49fffda53c47a416b6c8008df3995`).
+
 ## v0.1.1 — 2026-12-17
 
 - L 能力菜单（`ShortCutMainItem_00`，能力轮盘）按游戏内菜单处理，使用 `[menu]` 映射（A=confirm→Switch A，

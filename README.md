@@ -1,5 +1,7 @@
 # Xbox A Jump Confirm
 
+**简体中文** | [English](README.en.md)
+
 一个用于 **TOTKRecomp** 的独立 ExeFS 代码插件：默认配置下，在普通游戏状态下把 Xbox A 变成跳跃，在游戏内菜单中保持确认；
 其他按键保持 TOTKRecomp `pad_layout = xbox` 的实际行为。键位可通过 `romfs/xac.ini` 配置，修改后不需要重新构建插件。
 
@@ -348,7 +350,8 @@ python tools/exefs_plugins.py --exe build/<ver>/totk.exe --out <out> \
 Xbox-A-Jump-Confirm/
 ├── CMakeLists.txt
 ├── Makefile
-├── README.md
+├── README.md                    # 中文 README
+├── README.en.md                 # 英文 README
 ├── CHANGELOG.md                 # 发布记录
 ├── LICENSE                      # GPL-2.0（exlaunch 框架）
 ├── THIRD_PARTY_NOTICES.md
@@ -366,6 +369,7 @@ Xbox-A-Jump-Confirm/
 │       ├── main_module.*        # GOT/JUMP_SLOT 解析与改写
 │       ├── npad_hook.*          # GetNpadStates 包装、配置读取与安装
 │       ├── ui_context.*         # TOTK 1.4.3 菜单上下文
+│       ├── ability_state.*      # TOTK 1.4.3 玩家能力状态（VERB_USE_SPECIAL_POWER）
 │       ├── input_state.*        # 纯输入重映射状态机
 │       ├── key_map.*            # 键位配置解析与动作定义
 │       └── option_setting.*     # 读取 option.sav 的 Swap Jump Controls

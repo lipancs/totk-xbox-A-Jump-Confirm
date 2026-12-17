@@ -274,7 +274,7 @@ v0.5.2 未实机验证。**
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
 | `build/subsdk9` / `release/Xbox A Jump Confirm/exefs/subsdk9` | 17,207 字节 | `6ffbb6b2d208bc4cbfa0263cef1e6e6d02f49fffda53c47a416b6c8008df3995` |
-| `romfs/xac.ini` / `release/Xbox A Jump Confirm/romfs/xac.ini` | 1,072 字节 | `cdc8d2c9766ad4b798578ced0e1d054276991d12a6eb32633fb5ede00551772f` |
+| `romfs/xac.ini` / `release/Xbox A Jump Confirm/romfs/xac.ini` | 1,285 字节 | `bfcfcc0be11b05e649865180301bad31372576f442d6d53d05f7c29b16e966c9` |
 
 历史构建（已通过 service run 的 9,626 字节版本）：`4d4c21a2c8d08ba8b2d49a9da757df01d71959097d696562a20028836710e6e4`。
 
